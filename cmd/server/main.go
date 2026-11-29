@@ -10,32 +10,28 @@ package main
 
 import (
 	"context"
-	"database/sql"
-	"jemref_go/internal/api"
+	"fmt"
 	"jemref_go/internal/config"
-	"jemref_go/internal/domain/id"
-	"jemref_go/internal/handler"
 	"jemref_go/internal/infrastructure"
-	infraDB "jemref_go/internal/infrastructure/db"
-	"jemref_go/internal/middleware"
-	"jemref_go/internal/usecase"
 	"log"
-
-	_ "jemref_go/docs"
+	"os/signal"
+	"syscall"
 
 	firebase "firebase.google.com/go/v4"
-	"firebase.google.com/go/v4/auth"
 	"github.com/gin-gonic/gin"
-	swaggerFiles "github.com/swaggo/files"
-	ginSwagger "github.com/swaggo/gin-swagger"
 )
 
 func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
 
+func run() error {
 	log.Print("initializing config")
 	cfg, err := config.Load()
 	if err != nil {
-		log.Fatal(err)
+		return fmt.Errorf("failed to initialize config: %w", err)
 	}
 
 	// DB初期化
@@ -49,99 +45,44 @@ func main() {
 
 	db, err := infrastructure.NewDB(cfg)
 	if err != nil {
-		log.Fatalf("error initializing database: %v", err)
+		return fmt.Errorf("failed to initialize database: %w", err)
 	}
+	defer db.Close()
 
 	// firebase初期化
 	log.Print("initializing firebase app")
 	app, err := firebase.NewApp(context.Background(), nil)
 	if err != nil {
-		log.Fatalf("error initializing firebase app: %v", err)
+		return fmt.Errorf("failed to initialize firebase app: %w", err)
 	}
 	client, err := app.Auth(context.Background())
 	if err != nil {
-		log.Fatalf("error initializing firebase client: %v", err)
+		return fmt.Errorf("failed to initialize firebase client: %w", err)
 	}
 
-	// middlewareの初期化
-	log.Print("initializing midlleware")
-	r := gin.New()
-	setupMiddleware(r, cfg)
+	// gin.SetModeはプロセス全体に効くため、newRouterに含めずここで設定する
+	setGinMode(cfg.Env)
 
-	// ルーティング
-	log.Print("initializing routing")
-	healthHandler := handler.NewHealthHandler(db)
-	generalHandler := newGeneralHandler(db)
-	recordHandler := newRecordHandler(db)
-	userHandler := newUserHandler(db, client)
+	r, err := newRouter(cfg, db, client)
+	if err != nil {
+		return err
+	}
 
-	// 認証なしルート ------------------------------------------------------
-	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
-	r.GET("/api/v0/health", healthHandler.Health)
-	r.GET("/api/v0/policies/:"+handler.ParamPolicyType, generalHandler.GetPolicies)
-
-	// 認証ありルート ------------------------------------------------------
-
-	authUC := newAuthUsecase(db, client)
-	// 会員登録用
-	join := r.Group("/api/v0")
-	join.Use(
-		middleware.FirebaseAuth(client),
-		middleware.ChkUnregistered(authUC),
-	)
-	join.POST("/join", userHandler.CreateUser)
-
-	// 共通認証
-	auth := r.Group("/api/v0")
-	auth.Use(
-		middleware.FirebaseAuth(client),
-		middleware.FindCurrentUser(authUC),
-	)
-
-	// ルーティング登録
-	recordHandler.RegisterRoutes(auth)
-	userHandler.RegisterRoutes(auth)
-	log.Print("finsh routing")
-
-	// 実行
+	// サーバ実行
 	log.Print("server starting")
-	r.Run("0.0.0.0:8080")
+	srv := newServer(cfg.Addr, r)
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	return serve(ctx, srv)
 }
 
-func setupMiddleware(r *gin.Engine, cfg config.Config) {
-	r.Use(gin.Recovery())
-
-	// logger → ErrorHandler の初期化順には依存関係がある。
-	// Loggerはc.NextでErrorHandlerによるレスポンス/ログ出力内容の確定を待つ
-	r.Use(middleware.CommonLogger(cfg))
-	r.Use(api.ErrorHandler())
-}
-
-func newRecordHandler(db *sql.DB) *handler.RecordHandler {
-	recordRepo := infraDB.NewRecordRepositoryImpl(db)
-	txManager := infraDB.NewTxManager(db)
-	idGen := id.NewUlidGenerator()
-	uc := usecase.NewRecordUsecaseImpl(recordRepo, txManager, idGen)
-	return handler.NewRecordHandler(uc)
-}
-
-func newUserHandler(db *sql.DB, client *auth.Client) *handler.UserHandler {
-	userRepo := infraDB.NewUserRepositoryImpl(db)
-	generalRepo := infraDB.NewGeneralRepositoryImpl(db)
-	firebaseRepo := infraDB.NewFirebaseRepositoryImpl(client)
-	idGen := id.NewUlidGenerator()
-	uc := usecase.NewUserUsecaseImpl(userRepo, generalRepo, firebaseRepo, idGen)
-	return handler.NewUserHandler(uc)
-}
-
-func newGeneralHandler(db *sql.DB) *handler.GeneralHandler {
-	repo := infraDB.NewGeneralRepositoryImpl(db)
-	uc := usecase.NewGeneralUsecaseImpl(repo)
-	return handler.NewGeneralHandler(uc)
-}
-
-func newAuthUsecase(db *sql.DB, c *auth.Client) *usecase.AuthUsecaseImpl {
-	userRepo := infraDB.NewUserRepositoryImpl(db)
-	FirebaseRepo := infraDB.NewFirebaseRepositoryImpl(c)
-	return usecase.NewAuthUsecaseImpl(userRepo, FirebaseRepo)
+// setGinMode ENV=localのときのみdebugモード、それ以外はreleaseモードにする
+func setGinMode(env string) {
+	if env == "local" {
+		gin.SetMode(gin.DebugMode)
+	} else {
+		gin.SetMode(gin.ReleaseMode)
+	}
 }

@@ -24,10 +24,12 @@ make show-cover          # cover.out をHTMLで表示
 
 ## 環境変数
 
-`internal/config` の `Load()` が `godotenv` で `.env` を読み込み、`DB_HOST` / `DB_PORT` / `DB_USER` / `DB_PASS` / `DB_NAME` / `ENV` / `LOG_LEVEL` を必須として取得する。**未設定の変数が1つでもあると `log.Fatalf` で即座にプロセスが落ちる**。ほかに Firebase Admin SDK が `GOOGLE_CLOUD_PROJECT` / `FIREBASE_AUTH_EMULATOR_HOST`(ローカルはエミュレータ接続)を参照する。雛形は `.env.example`。
+`internal/config` の `Load()` が `godotenv` で `.env` を読み込む。雛形は `.env.example`。**起動に必須となる変数が未設定であれば `log.Fatalf` で即座にプロセスが落ち**、そうでなければ本番設定（安全側）に倒す。
+- 必須: `DB_HOST` / `DB_PORT` / `DB_USER` / `DB_PASS` / `DB_NAME` / `LOG_LEVEL`
+- 任意: `ENV`(既定 release。local 以外は本番扱い: JSONログ + gin release モード)/ `APP_ADDR`(既定 127.0.0.1:8080)/ `TRUSTED_PROXIES`(カンマ区切り。未設定ならどのプロキシも信頼せず、ClientIP() は接続元のIPになる)
+- ほかに Firebase Admin SDK が `GOOGLE_CLOUD_PROJECT` / `FIREBASE_AUTH_EMULATOR_HOST`(ローカルはエミュレータ接続)を参照している。
 
-- `ENV=local` のとき、ログは `tint` の人間可読形式。それ以外はJSON形式(`internal/middleware/logger.go`)。
-- `LOG_LEVEL` は `DEBUG` / `WARN` / `ERROR` を解釈し、それ以外(未知の値・空文字)は `INFO` にフォールバックする。
+`ENV=local` のとき、ログは `tint` の人間可読形式。それ以外はJSON形式(`internal/middleware/logger.go`)。`LOG_LEVEL` は `DEBUG` / `WARN` / `ERROR` を解釈し、それ以外(未知の値・空文字)は `INFO` にフォールバックする。
 
 ## CI
 

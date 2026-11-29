@@ -1,4 +1,5 @@
 *.env
+cmd/server/JemRefApp
 /sql/private
 /public
 設計書
