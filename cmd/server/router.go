@@ -43,7 +43,10 @@ func newRouter(cfg config.Config, db *sql.DB, client *auth.Client) (*gin.Engine,
 	userHandler := newUserHandler(db, client)
 
 	// APIキー検証なしルート ----------------------------------------------
-	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+	// 公開用のドキュメントはGitHub Pagesで配信するため、Swagger UIはローカルでのみ提供する
+	if cfg.Env == "local" {
+		r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+	}
 	r.GET("/api/v0/health", healthHandler.Health)
 
 	// APIキー検証ありルート(以降のグループはすべてこのグループから派生させる) ----

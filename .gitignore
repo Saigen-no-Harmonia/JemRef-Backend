@@ -9,6 +9,7 @@ cmd/server/JemRefApp
 # Firebase Admin SDK
 serviceAccountKey.json
 firebase-adminsdk-*.json
+secrets/
 # Firebase Agent Skills
 .agents/
 skills-lock.json

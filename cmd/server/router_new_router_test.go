@@ -56,40 +56,64 @@ func unauthorizedBody(t *testing.T) handlerDto.ErrorResponse {
 //
 // handler側の RegisterRoutes のテストは「含まれること」だけを見るため、
 // ここでは main での配線として余計なルートがないことまで検証する。
+// Swagger UI は ENV=local のときだけ登録する。
 func TestNewRouter_ルート登録(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
-	t.Run("正常_全ルートが過不足なく登録されている", func(t *testing.T) {
-		// db / client は組み立て時に使われないため nil を渡す
-		r, err := newRouter(newRouterTestConfig(), nil, nil)
-		require.NoError(t, err)
+	// ENVによらず登録されるルート
+	commonRoutes := []string{
+		// APIキー検証なし
+		"GET /api/v0/health",
+		// ユーザ認証なし
+		"GET /api/v0/policies/:policy_type",
+		// 会員登録
+		"POST /api/v0/join",
+		// 共通認証
+		"GET /api/v0/records",
+		"GET /api/v0/records/:id",
+		"POST /api/v0/records",
+		"PUT /api/v0/records/:id",
+		"DELETE /api/v0/records/:id",
+		"DELETE /api/v0/users",
+		"GET /api/v0/users/agreements",
+		"PUT /api/v0/users/agreements",
+		"PUT /api/v0/users/login",
+	}
 
-		expected := []string{
-			// 認証なし
-			"GET /swagger/*any",
-			"GET /api/v0/health",
-			"GET /api/v0/policies/:policy_type",
-			// 会員登録
-			"POST /api/v0/join",
-			// 共通認証
-			"GET /api/v0/records",
-			"GET /api/v0/records/:id",
-			"POST /api/v0/records",
-			"PUT /api/v0/records/:id",
-			"DELETE /api/v0/records/:id",
-			"DELETE /api/v0/users",
-			"GET /api/v0/users/agreements",
-			"PUT /api/v0/users/agreements",
-			"PUT /api/v0/users/login",
-		}
+	tests := []struct {
+		name     string
+		env      string
+		expected []string
+	}{
+		{
+			name:     "正常_localではswaggerを含め全ルートが過不足なく登録されている",
+			env:      "local",
+			expected: append([]string{"GET /swagger/*any"}, commonRoutes...),
+		},
+		{
+			name:     "正常_local以外ではswaggerを登録しない",
+			env:      "test",
+			expected: commonRoutes,
+		},
+	}
 
-		actual := make([]string, 0, len(r.Routes()))
-		for _, route := range r.Routes() {
-			actual = append(actual, route.Method+" "+route.Path)
-		}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := newRouterTestConfig()
+			cfg.Env = tt.env
 
-		assert.ElementsMatch(t, expected, actual)
-	})
+			// db / client は組み立て時に使われないため nil を渡す
+			r, err := newRouter(cfg, nil, nil)
+			require.NoError(t, err)
+
+			actual := make([]string, 0, len(r.Routes()))
+			for _, route := range r.Routes() {
+				actual = append(actual, route.Method+" "+route.Path)
+			}
+
+			assert.ElementsMatch(t, tt.expected, actual)
+		})
+	}
 }
 
 // TestNewRouter_認証

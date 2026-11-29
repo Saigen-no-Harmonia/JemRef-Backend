@@ -27,7 +27,9 @@ make show-cover          # cover.out をHTMLで表示
 `internal/config` の `Load()` が `godotenv` で `.env` を読み込む。雛形は `.env.example`。**起動に必須となる変数が未設定であれば `log.Fatalf` で即座にプロセスが落ち**、そうでなければ本番設定（安全側）に倒す。
 - 必須: `DB_HOST` / `DB_PORT` / `DB_USER` / `DB_PASS` / `DB_NAME` / `LOG_LEVEL` / `API_KEYS`(カンマ区切り。キー入れ替え中は新旧を並べる。空要素のみも起動失敗)
 - 任意: `ENV`(既定 release。local 以外は本番扱い: JSONログ + gin release モード)/ `APP_ADDR`(既定 127.0.0.1:8080)/ `TRUSTED_PROXIES`(カンマ区切り。未設定ならどのプロキシも信頼せず、ClientIP() は接続元のIPになる)
-- ほかに Firebase Admin SDK が `GOOGLE_CLOUD_PROJECT` / `FIREBASE_AUTH_EMULATOR_HOST`(ローカルはエミュレータ接続)を参照している。
+- Firebase: `FIREBASE_CREDENTIALS_FILE`(サービスアカウントの認証情報ファイル。`option.WithAuthCredentialsFile` で渡す)/ `FIREBASE_AUTH_EMULATOR_HOST`(Admin SDKが直接参照。ローカルはエミュレータ接続)/ `GOOGLE_CLOUD_PROJECT`(Emulator使用時のみ必要。本番は認証情報ファイルから読まれる)。
+  - `ENV=local` 以外では `FIREBASE_AUTH_EMULATOR_HOST` の設定を禁止し(署名のないトークンを受け入れてしまうため)、`FIREBASE_CREDENTIALS_FILE` を必須とする。違反は `Load()` が `ErrEmulatorNotAllowed` / `ErrFirebaseCredentialsRequired` を返して起動を止める(`log.Fatalf` ではなく error で返すのはテスト可能にするため)。ファイルの存在・形式は起動時の `app.Auth()` で検証される。
+- Swagger UI(`/swagger/*any`)は `ENV=local` のときだけ登録する(公開用ドキュメントはGitHub Pages)。
 
 `ENV=local` のとき、ログは `tint` の人間可読形式。それ以外はJSON形式(`internal/middleware/logger.go`)。`LOG_LEVEL` は `DEBUG` / `WARN` / `ERROR` を解釈し、それ以外(未知の値・空文字)は `INFO` にフォールバックする。
 

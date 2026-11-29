@@ -55,7 +55,7 @@ func run() error {
 
 	// firebase初期化
 	log.Print("initializing firebase app")
-	app, err := firebase.NewApp(context.Background(), nil)
+	app, err := firebase.NewApp(context.Background(), nil, firebaseOptions(cfg)...)
 	if err != nil {
 		return fmt.Errorf("failed to initialize firebase app: %w", err)
 	}
