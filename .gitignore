@@ -1,7 +1,8 @@
 *.env
-cmd/server/JemRefApp
+/cmd/server/JemRefApp
 /sql/private
 /public
+/deploy
 設計書
 *.out
 .DS_Store
@@ -9,10 +10,12 @@ cmd/server/JemRefApp
 # Firebase Admin SDK
 serviceAccountKey.json
 firebase-adminsdk-*.json
-secrets/
+/secrets
 # Firebase Agent Skills
 .agents/
 skills-lock.json
 # 結合テスト関係
 /test
-/test/api/**/state.json
+test/api/**/state.json
+# ビルド成果物(deploy/scripts/build_and_upload.sh)
+/bin
