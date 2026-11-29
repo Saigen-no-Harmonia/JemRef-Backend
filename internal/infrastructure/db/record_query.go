@@ -561,7 +561,7 @@ const updateRecordEntryQuery = `
 
 // 構成要素の物理削除クエリ(更新時の洗い替え用)
 //
-// 子テーブルのUNIQUE制約(E_RECORD_ID + DISPLAY_NUMBER 等)に DEL_FLG が含まれないため、
+// 構成要素のテーブルのUNIQUE制約(E_RECORD_ID + DISPLAY_NUMBER 等)に DEL_FLG が含まれないため、
 // 論理削除して同じ表示順で再INSERTすると重複エラーになる。更新では物理削除する。
 // 貢献(e_record_contributions)は貢献者(e_contributors)より先に消す(FK順)。
 

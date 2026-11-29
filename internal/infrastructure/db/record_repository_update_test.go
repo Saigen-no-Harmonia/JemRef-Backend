@@ -69,7 +69,7 @@ func newUpdateEntry(recordId string, recordType record.RecordType, mainTitle str
 //
 // prefixは洗い替えの前後を値で区別するための接頭辞。
 // 表示順は0起点の連番とし、フィクスチャと同じ表示順で再登録されることを検証できるようにする
-// (子テーブルのUNIQUE制約に DEL_FLG が含まれないため、論理削除では Error 1062 になる)。
+// (構成要素のテーブルのUNIQUE制約に DEL_FLG が含まれないため、論理削除では Error 1062 になる)。
 func withComponents(e record.UserRecordEntry, count int, prefix string) record.UserRecordEntry {
 	for i := range count {
 		e.ContributorRelations = append(
@@ -322,7 +322,7 @@ func TestRecordRepository_Update_正常_構成要素が洗い替えられる(t *
 	require.Len(t, before.fieldValues, 4)
 
 	// フィクスチャと同じ表示順(0,1)で別の内容を登録する。
-	// 論理削除では子テーブルのUNIQUE制約により Error 1062 になるため、
+	// 論理削除では構成要素のテーブルのUNIQUE制約により Error 1062 になるため、
 	// ここがエラーにならないこと自体が「物理削除している」ことの検証になる。
 	input := withComponents(
 		newUpdateEntry(updFullId, record.RecordTypeJournalArticle, "洗い替え後の主題"),

@@ -59,6 +59,7 @@ var updateUserAgreementsRequiredErrors = map[string]error{
 // @Success 201 {object} dto.CreateUserResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 409 {object} dto.ErrorResponse
+// @Failure 413 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
 // @Security ApiKeyAuth
 // @Router /join [post]
@@ -173,6 +174,7 @@ func (h *UserHandler) GetUserAgreements(c *gin.Context) {
 // @Param policies body dto.UpdateUserAgreementsRequest true "規約同意更新リクエスト"
 // @Success 200
 // @Failure 400 {object} dto.ErrorResponse
+// @Failure 413 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
 // @Security ApiKeyAuth
 // @Router /users/agreements [put]

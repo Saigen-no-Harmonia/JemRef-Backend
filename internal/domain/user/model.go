@@ -18,9 +18,9 @@ type User struct {
 	// プライバシーポリシー同意日時
 	PrivacyPolicyAgreedDt *time.Time
 	// プライバシーポリシー同意バージョン
-	PrivacyPolicyVersion  string
+	PrivacyPolicyVersion string
 	// 削除日時
-	DeletedAt             *time.Time
+	DeletedAt *time.Time
 	// 削除フラグ
 	DelFlg int
 	// 登録プログラム

@@ -22,6 +22,10 @@ var (
 	ErrInvalidApiKey        = apperr.Unauthorized.New("APIキーが不正です。")
 )
 
+// ボディの上限超過。Content-Lengthで判定できない場合(chunked等)は、
+// 読み込み時に handler.ErrRequestBodyTooLarge として検出される。
+var ErrRequestBodyTooLarge = apperr.PayloadTooLarge.New("Content-Lengthが上限を超えています。")
+
 var (
 	ErrUserAlreadyExists = apperr.UserAlreadyExists.New("会員登録済みのユーザです。")
 	ErrUserDeleted       = apperr.UserDeleted.New("削除済みのユーザです。")

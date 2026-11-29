@@ -53,6 +53,11 @@ func run() error {
 	}
 	defer db.Close()
 
+	// DB接続先・認証情報の誤りを先に検出しておく
+	if err := pingDB(context.Background(), db, dbPingTimeout); err != nil {
+		return fmt.Errorf("failed to connect database: %w", err)
+	}
+
 	// firebase初期化
 	log.Print("initializing firebase app")
 	app, err := firebase.NewApp(context.Background(), nil, firebaseOptions(cfg)...)

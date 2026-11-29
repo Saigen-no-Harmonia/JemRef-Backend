@@ -86,7 +86,7 @@ func (u *RecordUsecaseImpl) Create(
 // 構成要素のDISPLAY_NUMBERはTINYINT(0起点)なので128件までしか登録できない。
 const recordInsertLimit = 128
 
-// chkInsertLimit 子要素の件数が登録上限を超えていないか検証する
+// chkInsertLimit 構成要素の件数が登録上限を超えていないか検証する
 //
 // 登録・更新の両方から呼ぶため、入力DTOそのものではなく中身を受け取る。
 func chkInsertLimit(ri dto.RecordInput, ci *dto.ContainerInput) error {
@@ -592,7 +592,7 @@ func (u *RecordUsecaseImpl) Update(
 				)
 			}
 
-			// 書誌タイプの変更は親子関係の変更を伴うため許容しない
+			// 書誌タイプの変更はコンテナと書誌の収録関係の変更を伴うため許容しない
 			if target.RecordType != ui.RecordInput.Type {
 				return fmt.Errorf(
 					"書誌タイプの変更が要求されました。record id=%s, before=%s, after=%s :%w",

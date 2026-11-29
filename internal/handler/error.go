@@ -19,6 +19,10 @@ var (
 	ErrEmailNotFound       = apperr.Internal.New("contextからメールアドレスが取得できませんでした。")
 )
 
+// ボディの読み込みが上限(middleware.BodyLimit)を超えた。
+// Content-Lengthで超過が分かる場合は、ハンドラに届く前に middleware.ErrRequestBodyTooLarge で拒否される。
+var ErrRequestBodyTooLarge = apperr.PayloadTooLarge.New("ボディの読み込みが上限を超えました。")
+
 // リクエストの不備。フロント側に見せる文言がそのまま原因の説明になるものはErr()を使う。
 var (
 	ErrInvalidRequestBody    = apperr.BadRequest.Err()

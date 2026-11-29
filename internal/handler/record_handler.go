@@ -123,6 +123,7 @@ func (h *RecordHandler) GetRecord(c *gin.Context) {
 // @Param record body dto.CreateRecordRequest true "書誌情報登録リクエスト"
 // @Success 201 {object} dto.CreateRecordResponse
 // @Failure 400 {object} dto.ErrorResponse
+// @Failure 413 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
 // @Security ApiKeyAuth
 // @Router /records [post]
@@ -177,6 +178,7 @@ func (h *RecordHandler) CreateRecord(c *gin.Context) {
 // @Success 200 {object} dto.StatusResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 404 {object} dto.ErrorResponse
+// @Failure 413 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
 // @Security ApiKeyAuth
 // @Router /records/{id} [put]

@@ -20,6 +20,9 @@ import (
 	ginSwagger "github.com/swaggo/gin-swagger"
 )
 
+// maxRequestBodyBytes リクエストボディの上限(Apacheの LimitRequestBody と揃える)
+const maxRequestBodyBytes = 1 << 20 // 1MiB
+
 // newRouter ミドルウェア・ルーティングを組み立てる
 //
 // db / client は各コンストラクタが保持するだけで組み立て時には使わないため、
@@ -51,7 +54,11 @@ func newRouter(cfg config.Config, db *sql.DB, client *auth.Client) (*gin.Engine,
 
 	// APIキー検証ありルート(以降のグループはすべてこのグループから派生させる) ----
 	api := r.Group("/api/v0")
-	api.Use(middleware.ApiKeyAuth(cfg.ApiKeys))
+	// 未認証のリクエストを先に弾くため、APIキー検証 → ボディ上限の順にする
+	api.Use(
+		middleware.ApiKeyAuth(cfg.ApiKeys),
+		middleware.BodyLimit(maxRequestBodyBytes),
+	)
 
 	// ユーザ認証なしルート ------------------------------------------------
 	api.GET("/policies/:"+handler.ParamPolicyType, generalHandler.GetPolicies)

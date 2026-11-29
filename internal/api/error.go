@@ -42,6 +42,9 @@ func kindToStatus(k apperr.Kind) int {
 	case apperr.KindConflict:
 		return http.StatusConflict
 
+	case apperr.KindPayloadTooLarge:
+		return http.StatusRequestEntityTooLarge
+
 	default:
 		return http.StatusInternalServerError
 	}

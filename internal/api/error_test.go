@@ -44,6 +44,11 @@ func TestKindToStatus(t *testing.T) {
 			expected: http.StatusConflict,
 		},
 		{
+			name:     "正常_PayloadTooLarge",
+			kind:     apperr.KindPayloadTooLarge,
+			expected: http.StatusRequestEntityTooLarge,
+		},
+		{
 			name:     "正常_Internal",
 			kind:     apperr.KindInternal,
 			expected: http.StatusInternalServerError,

@@ -3,6 +3,7 @@ package handler
 import (
 	"errors"
 	"fmt"
+	"net/http"
 
 	"github.com/go-playground/validator/v10"
 )
@@ -15,7 +16,15 @@ import (
 // requiredErrorsのキーは構造体のフィールド名(validator.FieldError.StructField())。
 // 埋め込み構造体をまたいで同名フィールドを区別する必要が出た場合は、
 // Namespace()で判別する実装に切り替える。
+//
+// ボディの読み込みが middleware.BodyLimit の上限を超えた場合(*http.MaxBytesError)は、
+// 入力内容の不備ではないため ErrRequestBodyTooLarge に変換する。
 func toBindingError(err error, requiredErrors map[string]error) error {
+	var maxBytesErr *http.MaxBytesError
+	if errors.As(err, &maxBytesErr) {
+		return fmt.Errorf("limit=%d: %w", maxBytesErr.Limit, ErrRequestBodyTooLarge)
+	}
+
 	var validationErrs validator.ValidationErrors
 	if errors.As(err, &validationErrs) {
 		for _, fieldErr := range validationErrs {

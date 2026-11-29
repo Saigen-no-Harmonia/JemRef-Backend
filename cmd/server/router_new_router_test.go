@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"jemref_go/internal/apperr"
@@ -41,15 +42,21 @@ func newUnreachableDB(t *testing.T) *sql.DB {
 	return db
 }
 
-// unauthorizedBody 認証失敗(E0001)のレスポンスボディを台帳から組み立てる
-func unauthorizedBody(t *testing.T) handlerDto.ErrorResponse {
+// errorBody err が対応するレスポンスボディを台帳から組み立てる
+func errorBody(t *testing.T, err error) handlerDto.ErrorResponse {
 	t.Helper()
 	var appErr *apperr.Error
-	require.True(t, errors.As(middleware.ErrRequireAuthHeader, &appErr))
+	require.True(t, errors.As(err, &appErr))
 	return handlerDto.ErrorResponse{
 		Code:    appErr.Def().Code,
 		Message: appErr.Def().Message,
 	}
+}
+
+// unauthorizedBody 認証失敗(E0001)のレスポンスボディを台帳から組み立てる
+func unauthorizedBody(t *testing.T) handlerDto.ErrorResponse {
+	t.Helper()
+	return errorBody(t, middleware.ErrRequireAuthHeader)
 }
 
 // TestNewRouter_ルート登録
@@ -236,6 +243,50 @@ func TestNewRouter_APIキー認証(t *testing.T) {
 			})
 		}
 	})
+}
+
+// TestNewRouter_ボディ上限
+//
+// api グループに ApiKeyAuth → BodyLimit → FirebaseAuth の順で付いていることを検証する。
+// 正しいX-API-Keyを付け、Authorizationヘッダは付けない。
+// 上限超過なら FirebaseAuth に届く前に E0027 で、上限内なら FirebaseAuth で E0001 で拒否される。
+// FirebaseAuth はAuthorizationヘッダが空なら client を使わないため、db / client は nil のままでよい。
+func TestNewRouter_ボディ上限(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	tests := []struct {
+		name         string
+		bodySize     int
+		expectedBody handlerDto.ErrorResponse
+	}{
+		{
+			name:         "正常_上限超過のボディは認証前に拒否される",
+			bodySize:     maxRequestBodyBytes + 1,
+			expectedBody: errorBody(t, middleware.ErrRequestBodyTooLarge),
+		},
+		{
+			name:         "正常_上限内のボディはユーザ認証まで進む",
+			bodySize:     1,
+			expectedBody: unauthorizedBody(t),
+		},
+	}
+
+	r, err := newRouter(newRouterTestConfig(), nil, nil)
+	require.NoError(t, err)
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodPost, "/api/v0/records", strings.NewReader(strings.Repeat("a", tt.bodySize)))
+			req.Header.Set(middleware.HeaderApiKey, testApiKey)
+
+			r.ServeHTTP(rec, req)
+
+			var actualBody handlerDto.ErrorResponse
+			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &actualBody))
+			assert.Equal(t, tt.expectedBody, actualBody)
+		})
+	}
 }
 
 func TestNewRouter_異常(t *testing.T) {

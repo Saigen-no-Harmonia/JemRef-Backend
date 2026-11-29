@@ -46,7 +46,8 @@ var (
 	UserNotFound      = def(KindUnauthorized, "E0008", "未登録ユーザです。")
 
 	// リクエスト全般
-	BadRequest = def(KindBadRequest, "E0002", "リクエストが不正です。")
+	BadRequest      = def(KindBadRequest, "E0002", "リクエストが不正です。")
+	PayloadTooLarge = def(KindPayloadTooLarge, "E0027", "リクエストサイズが上限を超えています。")
 
 	// 規約
 	PolicyNotFound        = def(KindBadRequest, "E0003", "規約が存在しません。")

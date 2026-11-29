@@ -60,6 +60,7 @@ handler (gin) → usecase → repository (interface) → infrastructure/db (実�
 - **internal/middleware**: 各ミドルウェア固有の sentinel error は同ディレクトリの `error.go`。
   - `auth.go`: `FirebaseAuth`(IDトークン検証 → email/firebaseUid をcontextへ)、`ChkUnregistered`(会員登録APIで「未登録であること」を検証)、`FindCurrentUser`(DBからユーザを引いて internal uid / public uid をcontextへ。退会済みならFirebaseユーザを削除して中断)。
   - `api_key.go`: `ApiKeyAuth`(`X-API-Key` ヘッダが `API_KEYS` のいずれかと一致することを検証。呼び出し元がVercelサーバであることの確認で、ユーザ認証とは別)。`/api/v0/health` と `/swagger` 以外の全ルートに、`router.go` の `api` グループ経由で適用する。新しいルートグループは `api` から派生させること。
+  - `body_limit.go`: `BodyLimit`(ボディ上限。`router.go` の `maxRequestBodyBytes`=1MiB を `api` グループに `ApiKeyAuth` の後で適用)。Content-Length超過はボディを読まずに `E0027`(413)。Content-Length不明時は `http.MaxBytesReader` で読み込みを打ち切り、ハンドラの `toBindingError` が `*http.MaxBytesError` を同じ `E0027` に変換する。
   - `logger.go`: リクエストログ。`/api/v0/health` はログ対象外。テストからログ出力先を差し替えられるよう `CommonLoggerWithWriter(cfg, io.Writer)` を用意し、`CommonLogger(cfg)` はその `os.Stdout` 版。
 - **internal/context**: gin.Context に格納する値のキー定数(`keys.go`)と、型安全に取り出す `GetUserId`/`GetFirebaseUid`/`GetPublicUid`/`GetEmail`(`auth.go`)。ミドルウェアが `c.Set` し、以降のハンドラ/ミドルウェアがこれらのgetterで読む。
 - **internal/apperr**: アプリケーションエラーの表現。コードと公開メッセージの台帳(`catalog.go`)と `Def`/`Error` 型(`apperr.go`)。どの層からも参照されるリーフパッケージで、HTTPもginも知らない。

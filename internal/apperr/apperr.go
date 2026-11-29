@@ -23,6 +23,7 @@ const (
 	KindUnauthorized
 	KindNotFound
 	KindConflict
+	KindPayloadTooLarge
 )
 
 // Def エラーコードと公開メッセージの定義
