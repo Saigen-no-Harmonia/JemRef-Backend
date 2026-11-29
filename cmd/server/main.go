@@ -4,8 +4,12 @@
 // @description JemRef Beta backend API
 // @description This API requires a valid Firebase ID Token.
 // @description Requests without authentication will be rejected.
+// @description All endpoints except /health also require the X-API-Key header.
 // @host localhost:8080
 // @BasePath /api/v0
+// @securityDefinitions.apikey ApiKeyAuth
+// @in header
+// @name X-API-Key
 package main
 
 import (

@@ -551,6 +551,7 @@ info:
     JemRef Beta backend API
     This API requires a valid Firebase ID Token.
     Requests without authentication will be rejected.
+    All endpoints except /health also require the X-API-Key header.
   license:
     name: Capra
   title: JemRef Beta API
@@ -609,6 +610,8 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - ApiKeyAuth: []
       summary: '[MEM-API-002] ユーザ情報登録'
       tags:
       - users
@@ -642,6 +645,8 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - ApiKeyAuth: []
       summary: '[GEN-API-001] 規約情報参照'
       tags:
       - policies
@@ -723,6 +728,8 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - ApiKeyAuth: []
       summary: '[REF-API-001] 書誌一覧参照'
       tags:
       - records
@@ -757,6 +764,8 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - ApiKeyAuth: []
       summary: '[REF-API-003] 書誌情報登録'
       tags:
       - records
@@ -795,6 +804,8 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - ApiKeyAuth: []
       summary: '[REF-API-005] 書誌情報削除'
       tags:
       - records
@@ -832,6 +843,8 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - ApiKeyAuth: []
       summary: '[REF-API-002] 書誌詳細参照'
       tags:
       - records
@@ -875,6 +888,8 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - ApiKeyAuth: []
       summary: '[REF-API-004] 書誌情報更新'
       tags:
       - records
@@ -907,6 +922,8 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - ApiKeyAuth: []
       summary: '[MEM-API-004] ユーザ退会'
       tags:
       - users
@@ -936,6 +953,8 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - ApiKeyAuth: []
       summary: '[MEM-API-005] ユーザ規約同意状況参照'
       tags:
       - users
@@ -968,6 +987,8 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - ApiKeyAuth: []
       summary: '[MEM-API-006] ユーザ規約同意状況更新'
       tags:
       - users
@@ -997,7 +1018,14 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - ApiKeyAuth: []
       summary: '[MEM-API-007]ユーザログイン'
       tags:
       - users
+securityDefinitions:
+  ApiKeyAuth:
+    in: header
+    name: X-API-Key
+    type: apiKey
 swagger: "2.0"

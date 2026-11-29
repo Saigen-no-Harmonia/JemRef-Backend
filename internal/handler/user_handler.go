@@ -60,6 +60,7 @@ var updateUserAgreementsRequiredErrors = map[string]error{
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 409 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
+// @Security ApiKeyAuth
 // @Router /join [post]
 func (h *UserHandler) CreateUser(c *gin.Context) {
 
@@ -107,6 +108,7 @@ func (h *UserHandler) CreateUser(c *gin.Context) {
 // @Success 200
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
+// @Security ApiKeyAuth
 // @Router /users [delete]
 func (h *UserHandler) DeleteUser(c *gin.Context) {
 	internalUid, ok := ctxutil.GetUserId(c)
@@ -142,6 +144,7 @@ func (h *UserHandler) DeleteUser(c *gin.Context) {
 // @Success 200 {object} dto.GetUserAgreementsResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
+// @Security ApiKeyAuth
 // @Router /users/agreements [get]
 func (h *UserHandler) GetUserAgreements(c *gin.Context) {
 	internalUid, ok := ctxutil.GetUserId(c)
@@ -171,6 +174,7 @@ func (h *UserHandler) GetUserAgreements(c *gin.Context) {
 // @Success 200
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
+// @Security ApiKeyAuth
 // @Router /users/agreements [put]
 func (h *UserHandler) UpdateUserAgreements(c *gin.Context) {
 
@@ -212,6 +216,7 @@ func (h *UserHandler) UpdateUserAgreements(c *gin.Context) {
 // @Success 200 {object} dto.UserLoginResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
+// @Security ApiKeyAuth
 // @Router /users/login [put]
 func (h *UserHandler) Login(c *gin.Context) {
 	publicUid, ok := ctxutil.GetPublicUid(c)

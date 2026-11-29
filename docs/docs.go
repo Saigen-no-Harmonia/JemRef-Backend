@@ -46,6 +46,11 @@ const docTemplate = `{
         },
         "/join": {
             "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
                 "description": "ユーザを作成する。ユーザ情報はfirebase tokenから取得する。",
                 "consumes": [
                     "application/json"
@@ -105,6 +110,11 @@ const docTemplate = `{
         },
         "/policies/:policy_type": {
             "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
                 "description": "指定された規約について、最新版の情報を１件返却する。規約本文は改行文字入りのテキストとなる。",
                 "consumes": [
                     "application/json"
@@ -155,6 +165,11 @@ const docTemplate = `{
         },
         "/records": {
             "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
                 "description": "ユーザに紐づく書誌情報を、検索条件で絞り込んでリストで返却する。ユーザ情報はfirebase tokenから取得する。\u003cbr\u003e\n収録物（雑誌・編著書）は一覧に含めず、各書誌のcontainerとして返す。\u003cbr\u003e\n検索条件は指定されたものをANDで組み合わせる。タイトル・貢献者名は書誌と収録物の両方を部分一致で検索する。\u003cbr\u003e\ncountは検索条件に一致する総件数（limit/offset適用前）。\u003cbr\u003e",
                 "consumes": [
                     "application/json"
@@ -261,6 +276,11 @@ const docTemplate = `{
                 }
             },
             "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
                 "description": "ユーザに紐づく書誌情報を登録する。ユーザ情報はfirebase tokenから取得する。",
                 "consumes": [
                     "application/json"
@@ -314,6 +334,11 @@ const docTemplate = `{
         },
         "/records/{id}": {
             "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
                 "description": "ユーザに紐づく書誌詳細情報を１件返却する。ユーザ情報はfirebase tokenから取得する。",
                 "consumes": [
                     "application/json"
@@ -369,6 +394,11 @@ const docTemplate = `{
                 }
             },
             "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
                 "description": "ユーザに紐づく書誌情報を更新する（ユーザ情報はfirebase tokenから取得する）。コンテナは指定不可。\u003cbr\u003e",
                 "consumes": [
                     "application/json"
@@ -433,6 +463,11 @@ const docTemplate = `{
                 }
             },
             "delete": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
                 "description": "ユーザに紐づく書誌情報を論理削除する（ユーザ情報はfirebase tokenから取得する）。コンテナは指定不可\u003cbr\u003e",
                 "consumes": [
                     "application/json"
@@ -490,6 +525,11 @@ const docTemplate = `{
         },
         "/users": {
             "delete": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
                 "description": "ユーザ情報を論理削除する。",
                 "consumes": [
                     "application/json"
@@ -538,6 +578,11 @@ const docTemplate = `{
         },
         "/users/agreements": {
             "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
                 "description": "指定したユーザの規約同意状況を参照する。ユーザ情報はヘッダから取得する。",
                 "consumes": [
                     "application/json"
@@ -580,6 +625,11 @@ const docTemplate = `{
                 }
             },
             "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
                 "description": "指定したユーザの規約同意状況を更新する。ユーザ情報はヘッダから取得する。",
                 "consumes": [
                     "application/json"
@@ -630,6 +680,11 @@ const docTemplate = `{
         },
         "/users/login": {
             "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
                 "description": "ユーザログイン処理を実施する。Ph0では公開用ユーザIDを返却するだけ。",
                 "consumes": [
                     "application/json"
@@ -1429,6 +1484,13 @@ const docTemplate = `{
                 "PolicyAgreementStatusUpdateRequired"
             ]
         }
+    },
+    "securityDefinitions": {
+        "ApiKeyAuth": {
+            "type": "apiKey",
+            "name": "X-API-Key",
+            "in": "header"
+        }
     }
 }`
 
@@ -1439,7 +1501,7 @@ var SwaggerInfo = &swag.Spec{
 	BasePath:         "/api/v0",
 	Schemes:          []string{},
 	Title:            "JemRef Beta API",
-	Description:      "JemRef Beta backend API\nThis API requires a valid Firebase ID Token.\nRequests without authentication will be rejected.",
+	Description:      "JemRef Beta backend API\nThis API requires a valid Firebase ID Token.\nRequests without authentication will be rejected.\nAll endpoints except /health also require the X-API-Key header.",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

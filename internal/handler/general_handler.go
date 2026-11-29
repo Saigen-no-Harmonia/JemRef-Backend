@@ -32,6 +32,7 @@ func NewGeneralHandler(uc usecase.GeneralUsecase) *GeneralHandler {
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 404 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
+// @Security ApiKeyAuth
 // @Router /policies/:policy_type [get]
 func (h *GeneralHandler) GetPolicies(c *gin.Context) {
 	// パスパラメータ取得

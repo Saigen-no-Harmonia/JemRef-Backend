@@ -25,7 +25,7 @@ make show-cover          # cover.out をHTMLで表示
 ## 環境変数
 
 `internal/config` の `Load()` が `godotenv` で `.env` を読み込む。雛形は `.env.example`。**起動に必須となる変数が未設定であれば `log.Fatalf` で即座にプロセスが落ち**、そうでなければ本番設定（安全側）に倒す。
-- 必須: `DB_HOST` / `DB_PORT` / `DB_USER` / `DB_PASS` / `DB_NAME` / `LOG_LEVEL`
+- 必須: `DB_HOST` / `DB_PORT` / `DB_USER` / `DB_PASS` / `DB_NAME` / `LOG_LEVEL` / `API_KEYS`(カンマ区切り。キー入れ替え中は新旧を並べる。空要素のみも起動失敗)
 - 任意: `ENV`(既定 release。local 以外は本番扱い: JSONログ + gin release モード)/ `APP_ADDR`(既定 127.0.0.1:8080)/ `TRUSTED_PROXIES`(カンマ区切り。未設定ならどのプロキシも信頼せず、ClientIP() は接続元のIPになる)
 - ほかに Firebase Admin SDK が `GOOGLE_CLOUD_PROJECT` / `FIREBASE_AUTH_EMULATOR_HOST`(ローカルはエミュレータ接続)を参照している。
 
@@ -57,6 +57,7 @@ handler (gin) → usecase → repository (interface) → infrastructure/db (実�
 - **internal/handler**: ginハンドラ。リクエスト/レスポンスDTOは `handler/dto`、独自の sentinel error は `handler/error.go`、ルートパラメータ名は `handler/params.go`、bindエラーの変換は `handler/binding.go`。
 - **internal/middleware**: 各ミドルウェア固有の sentinel error は同ディレクトリの `error.go`。
   - `auth.go`: `FirebaseAuth`(IDトークン検証 → email/firebaseUid をcontextへ)、`ChkUnregistered`(会員登録APIで「未登録であること」を検証)、`FindCurrentUser`(DBからユーザを引いて internal uid / public uid をcontextへ。退会済みならFirebaseユーザを削除して中断)。
+  - `api_key.go`: `ApiKeyAuth`(`X-API-Key` ヘッダが `API_KEYS` のいずれかと一致することを検証。呼び出し元がVercelサーバであることの確認で、ユーザ認証とは別)。`/api/v0/health` と `/swagger` 以外の全ルートに、`router.go` の `api` グループ経由で適用する。新しいルートグループは `api` から派生させること。
   - `logger.go`: リクエストログ。`/api/v0/health` はログ対象外。テストからログ出力先を差し替えられるよう `CommonLoggerWithWriter(cfg, io.Writer)` を用意し、`CommonLogger(cfg)` はその `os.Stdout` 版。
 - **internal/context**: gin.Context に格納する値のキー定数(`keys.go`)と、型安全に取り出す `GetUserId`/`GetFirebaseUid`/`GetPublicUid`/`GetEmail`(`auth.go`)。ミドルウェアが `c.Set` し、以降のハンドラ/ミドルウェアがこれらのgetterで読む。
 - **internal/apperr**: アプリケーションエラーの表現。コードと公開メッセージの台帳(`catalog.go`)と `Def`/`Error` 型(`apperr.go`)。どの層からも参照されるリーフパッケージで、HTTPもginも知らない。

@@ -18,6 +18,7 @@ type Config struct {
 	Env            string
 	TrustedProxies []string
 	LogLevel       string
+	ApiKeys        []string
 }
 
 func Load() (Config, error) {
@@ -32,15 +33,13 @@ func Load() (Config, error) {
 	name := mustGetenv("DB_NAME")
 	logLevel := mustGetenv("LOG_LEVEL")
 
-	var trustedProxies []string
-	if p := os.Getenv("TRUSTED_PROXIES"); p != "" {
-		tpslice := strings.Split(p, ",")
-		for _, tp := range tpslice {
-			if tpstr := strings.TrimSpace(tp); tpstr != "" {
-				trustedProxies = append(trustedProxies, tpstr)
-			}
-		}
+	// 入れ替え中は新旧のキーを並べて指定できるよう、カンマ区切りで複数受け付ける
+	apiKeys := splitCsv(mustGetenv("API_KEYS"))
+	if len(apiKeys) == 0 {
+		log.Fatalf("API_KEYS is required")
 	}
+
+	trustedProxies := splitCsv(os.Getenv("TRUSTED_PROXIES"))
 
 	return Config{
 		Env:            env,
@@ -52,6 +51,7 @@ func Load() (Config, error) {
 		DBPassword:     password,
 		DBName:         name,
 		LogLevel:       logLevel,
+		ApiKeys:        apiKeys,
 	}, nil
 }
 
@@ -68,4 +68,15 @@ func mustGetenv(key string) string {
 		log.Fatalf("%s is required", key)
 	}
 	return v
+}
+
+// splitCsv カンマ区切りの値を分割し、前後の空白を除く(空要素は捨てる)
+func splitCsv(s string) []string {
+	var values []string
+	for _, v := range strings.Split(s, ",") {
+		if trimmed := strings.TrimSpace(v); trimmed != "" {
+			values = append(values, trimmed)
+		}
+	}
+	return values
 }

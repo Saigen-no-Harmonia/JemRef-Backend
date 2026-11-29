@@ -42,16 +42,22 @@ func newRouter(cfg config.Config, db *sql.DB, client *auth.Client) (*gin.Engine,
 	recordHandler := newRecordHandler(db)
 	userHandler := newUserHandler(db, client)
 
-	// 認証なしルート ------------------------------------------------------
+	// APIキー検証なしルート ----------------------------------------------
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 	r.GET("/api/v0/health", healthHandler.Health)
-	r.GET("/api/v0/policies/:"+handler.ParamPolicyType, generalHandler.GetPolicies)
 
-	// 認証ありルート ------------------------------------------------------
+	// APIキー検証ありルート(以降のグループはすべてこのグループから派生させる) ----
+	api := r.Group("/api/v0")
+	api.Use(middleware.ApiKeyAuth(cfg.ApiKeys))
+
+	// ユーザ認証なしルート ------------------------------------------------
+	api.GET("/policies/:"+handler.ParamPolicyType, generalHandler.GetPolicies)
+
+	// ユーザ認証ありルート ------------------------------------------------
 
 	authUC := newAuthUsecase(db, client)
 	// 会員登録用
-	join := r.Group("/api/v0")
+	join := api.Group("")
 	join.Use(
 		middleware.FirebaseAuth(client),
 		middleware.ChkUnregistered(authUC),
@@ -59,7 +65,7 @@ func newRouter(cfg config.Config, db *sql.DB, client *auth.Client) (*gin.Engine,
 	join.POST("/join", userHandler.CreateUser)
 
 	// 共通認証
-	auth := r.Group("/api/v0")
+	auth := api.Group("")
 	auth.Use(
 		middleware.FirebaseAuth(client),
 		middleware.FindCurrentUser(authUC),

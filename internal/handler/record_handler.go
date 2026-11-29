@@ -44,6 +44,7 @@ func (h *RecordHandler) RegisterRoutes(r *gin.RouterGroup) {
 // @Success 200 {object} dto.GetRecordsResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
+// @Security ApiKeyAuth
 // @Router /records [get]
 func (h *RecordHandler) GetRecords(c *gin.Context) {
 	internalUid, ok := ctxutil.GetUserId(c)
@@ -85,6 +86,7 @@ func (h *RecordHandler) GetRecords(c *gin.Context) {
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 404 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
+// @Security ApiKeyAuth
 // @Router /records/{id} [get]
 func (h *RecordHandler) GetRecord(c *gin.Context) {
 	internalUid, ok := ctxutil.GetUserId(c)
@@ -122,6 +124,7 @@ func (h *RecordHandler) GetRecord(c *gin.Context) {
 // @Success 201 {object} dto.CreateRecordResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
+// @Security ApiKeyAuth
 // @Router /records [post]
 func (h *RecordHandler) CreateRecord(c *gin.Context) {
 	internalUid, ok := ctxutil.GetUserId(c)
@@ -175,6 +178,7 @@ func (h *RecordHandler) CreateRecord(c *gin.Context) {
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 404 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
+// @Security ApiKeyAuth
 // @Router /records/{id} [put]
 func (h *RecordHandler) UpdateRecord(c *gin.Context) {
 	internalUid, ok := ctxutil.GetUserId(c)
@@ -221,6 +225,7 @@ func (h *RecordHandler) UpdateRecord(c *gin.Context) {
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 404 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
+// @Security ApiKeyAuth
 // @Router /records/{id} [delete]
 func (h *RecordHandler) DeleteRecord(c *gin.Context) {
 	internalUid, ok := ctxutil.GetUserId(c)

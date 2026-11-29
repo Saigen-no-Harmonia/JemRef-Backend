@@ -1,6 +1,7 @@
 package main
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -13,15 +14,42 @@ import (
 	"jemref_go/internal/middleware"
 
 	"github.com/gin-gonic/gin"
+	_ "github.com/go-sql-driver/mysql"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// testApiKey newRouterのテストで登録・送信するAPIキー
+const testApiKey = "test-api-key"
 
 // newRouterTestConfig newRouterのテスト用の設定
 //
 // LOG_LEVELをERRORにし、認証失敗(4xx=WARN)のリクエストログでテスト出力が埋まらないようにする。
 func newRouterTestConfig() config.Config {
-	return config.Config{Env: "test", LogLevel: "ERROR"}
+	return config.Config{Env: "test", LogLevel: "ERROR", ApiKeys: []string{testApiKey}}
+}
+
+// newUnreachableDB 接続できない*sql.DBを返す
+//
+// sql.Openは接続しないため生成は成功し、ハンドラがDBに触れた時点でエラーになる。
+// db=nilだとpanicするルートを、認証を通過した先まで実行させるために使う。
+func newUnreachableDB(t *testing.T) *sql.DB {
+	t.Helper()
+	db, err := sql.Open("mysql", "user:pass@tcp(127.0.0.1:1)/db?timeout=1s")
+	require.NoError(t, err)
+	t.Cleanup(func() { db.Close() })
+	return db
+}
+
+// unauthorizedBody 認証失敗(E0001)のレスポンスボディを台帳から組み立てる
+func unauthorizedBody(t *testing.T) handlerDto.ErrorResponse {
+	t.Helper()
+	var appErr *apperr.Error
+	require.True(t, errors.As(middleware.ErrRequireAuthHeader, &appErr))
+	return handlerDto.ErrorResponse{
+		Code:    appErr.Def().Code,
+		Message: appErr.Def().Message,
+	}
 }
 
 // TestNewRouter_ルート登録
@@ -68,16 +96,12 @@ func TestNewRouter_ルート登録(t *testing.T) {
 //
 // 認証ありルートに FirebaseAuth が付いていること、ErrorHandler がレスポンスへ変換することを検証する。
 // FirebaseAuth はAuthorizationヘッダが空なら client を使わないため、client は nil のままでよい。
+// 正しいX-API-Keyを付け、ApiKeyAuthを通過した先の FirebaseAuth で拒否されるようにする。
 // ステータスコードは台帳(Kind)×kindToStatusで決まるため固定せず、ボディを台帳から組み立てて比較する。
 func TestNewRouter_認証(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
-	var appErr *apperr.Error
-	require.True(t, errors.As(middleware.ErrRequireAuthHeader, &appErr))
-	expectedBody := handlerDto.ErrorResponse{
-		Code:    appErr.Def().Code,
-		Message: appErr.Def().Message,
-	}
+	expectedBody := unauthorizedBody(t)
 
 	tests := []struct {
 		name   string
@@ -103,6 +127,7 @@ func TestNewRouter_認証(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			rec := httptest.NewRecorder()
 			req := httptest.NewRequest(tt.method, tt.path, nil)
+			req.Header.Set(middleware.HeaderApiKey, testApiKey)
 
 			r.ServeHTTP(rec, req)
 
@@ -111,6 +136,82 @@ func TestNewRouter_認証(t *testing.T) {
 			assert.Equal(t, expectedBody, actualBody)
 		})
 	}
+}
+
+// TestNewRouter_APIキー認証
+//
+// /health 以外の全ルートに ApiKeyAuth が付いていることを検証する。
+// 拒否されるケースは ApiKeyAuth の時点で止まるため、db / client は nil のままでよい。
+// 拒否されないケースはハンドラまで進むため、接続できないDBを渡してDBエラーで終わらせ、
+// 認証失敗(401・E0001)でないことだけを確かめる(DBエラー時の応答はこのテストの関心外)。
+func TestNewRouter_APIキー認証(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	t.Run("正常_X-API-Keyなしで拒否される", func(t *testing.T) {
+		expectedBody := unauthorizedBody(t)
+
+		tests := []struct {
+			name   string
+			method string
+			path   string
+		}{
+			{name: "正常_規約取得はX-API-Keyなしで拒否される", method: http.MethodGet, path: "/api/v0/policies/terms"},
+			{name: "正常_会員登録はX-API-Keyなしで拒否される", method: http.MethodPost, path: "/api/v0/join"},
+			{name: "正常_書誌一覧取得はX-API-Keyなしで拒否される", method: http.MethodGet, path: "/api/v0/records"},
+			{name: "正常_書誌取得はX-API-Keyなしで拒否される", method: http.MethodGet, path: "/api/v0/records/01TESTRECORDID"},
+			{name: "正常_書誌登録はX-API-Keyなしで拒否される", method: http.MethodPost, path: "/api/v0/records"},
+			{name: "正常_書誌更新はX-API-Keyなしで拒否される", method: http.MethodPut, path: "/api/v0/records/01TESTRECORDID"},
+			{name: "正常_書誌削除はX-API-Keyなしで拒否される", method: http.MethodDelete, path: "/api/v0/records/01TESTRECORDID"},
+			{name: "正常_退会はX-API-Keyなしで拒否される", method: http.MethodDelete, path: "/api/v0/users"},
+			{name: "正常_規約同意状況取得はX-API-Keyなしで拒否される", method: http.MethodGet, path: "/api/v0/users/agreements"},
+			{name: "正常_規約同意更新はX-API-Keyなしで拒否される", method: http.MethodPut, path: "/api/v0/users/agreements"},
+			{name: "正常_ログインはX-API-Keyなしで拒否される", method: http.MethodPut, path: "/api/v0/users/login"},
+		}
+
+		r, err := newRouter(newRouterTestConfig(), nil, nil)
+		require.NoError(t, err)
+
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				rec := httptest.NewRecorder()
+				req := httptest.NewRequest(tt.method, tt.path, nil)
+
+				r.ServeHTTP(rec, req)
+
+				var actualBody handlerDto.ErrorResponse
+				require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &actualBody))
+				assert.Equal(t, expectedBody, actualBody)
+			})
+		}
+	})
+
+	t.Run("正常_認証で拒否されない", func(t *testing.T) {
+		tests := []struct {
+			name       string
+			path       string
+			omitApiKey bool
+		}{
+			{name: "正常_healthはX-API-Keyなしでも認証で拒否されない", path: "/api/v0/health", omitApiKey: true},
+			{name: "正常_規約取得は正しいX-API-Keyで認証を通過する", path: "/api/v0/policies/terms"},
+		}
+
+		r, err := newRouter(newRouterTestConfig(), newUnreachableDB(t), nil)
+		require.NoError(t, err)
+
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				rec := httptest.NewRecorder()
+				req := httptest.NewRequest(http.MethodGet, tt.path, nil)
+				if !tt.omitApiKey {
+					req.Header.Set(middleware.HeaderApiKey, testApiKey)
+				}
+
+				r.ServeHTTP(rec, req)
+
+				assert.NotEqual(t, http.StatusUnauthorized, rec.Code)
+			})
+		}
+	})
 }
 
 func TestNewRouter_異常(t *testing.T) {

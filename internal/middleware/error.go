@@ -18,6 +18,8 @@ var (
 	ErrRequireFirebaseUid   = apperr.Unauthorized.New("Firebase Uidがありません。")
 	ErrInvalidFirebaseToken = apperr.Unauthorized.New("Firebase tokenが不正です。")
 	ErrRequireEmail         = apperr.Unauthorized.New("Firebaseからのメールアドレス取得に失敗しました。")
+	ErrRequireApiKey        = apperr.Unauthorized.New("X-API-Keyヘッダがありません。")
+	ErrInvalidApiKey        = apperr.Unauthorized.New("APIキーが不正です。")
 )
 
 var (
