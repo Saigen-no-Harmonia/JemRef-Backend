@@ -9,7 +9,7 @@ JemRef(和文文献の収集・整理に特化した書誌情報管理ツール)
 ## コマンド
 
 ```sh
-make run                 # go run cmd/server/main.go でローカル起動
+make run                 # go run cmd/server でローカル起動
 make test                # go test ./...
 make test-repository     # DB統合テストのみ(./internal/infrastructure/db)
 make swagger             # swag init でSwagger定義を再生成(要: go install github.com/swaggo/swag/cmd/swag@latest)
