@@ -14,7 +14,7 @@ import (
 
 // -------------GetRecords(*gin.Context)のテスト(レスポンスの組み立て)-------------
 
-// TestRecordHandler_GetRecords_レスポンス usecaseの出力からレスポンスを組み立てること
+// TestRecordHandler_GetRecords_レスポンス検証 usecaseの出力からレスポンスを組み立てること
 func TestRecordHandler_GetRecords_レスポンス検証(t *testing.T) {
 
 	dayDate := time.Date(2022, 11, 30, 0, 0, 0, 0, time.UTC)
