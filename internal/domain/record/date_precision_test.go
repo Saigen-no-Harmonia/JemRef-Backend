@@ -52,6 +52,47 @@ func TestDatePrecision_GetDateAndPrecision(t *testing.T) {
 			expectError:       false,
 		},
 		{
+			// 月日が1桁の値は2桁にゼロ埋めした形でのみ受け付ける
+			name:              "正常_月日をゼロ埋めした年月日",
+			input:             dateStrPtr("2022-01-05"),
+			expectedDate:      timePtr(time.Date(2022, 1, 5, 0, 0, 0, 0, time.UTC)),
+			expectedPrecision: &datePrecisionDay,
+			expectError:       false,
+		},
+		{
+			// 月日が1桁の値は2桁にゼロ埋めした形でのみ受け付ける
+			name:              "正常_月をゼロ埋めした年月",
+			input:             dateStrPtr("2022-01"),
+			expectedDate:      timePtr(time.Date(2022, 1, 1, 0, 0, 0, 0, time.UTC)),
+			expectedPrecision: &datePrecisionMonth,
+			expectError:       false,
+		},
+		{
+			// yyyy-m-d はゼロ埋めされていないため受け付けない(time.Parseには渡さず書式チェックで弾く)
+			name:             "異常_月日がゼロ埋めされていない",
+			input:            dateStrPtr("2022-1-5"),
+			expectError:      true,
+			expectedErrorMsg: "invalid publication date format",
+		},
+		{
+			name:             "異常_月がゼロ埋めされていない",
+			input:            dateStrPtr("2022-1-05"),
+			expectError:      true,
+			expectedErrorMsg: "invalid publication date format",
+		},
+		{
+			name:             "異常_日がゼロ埋めされていない",
+			input:            dateStrPtr("2022-01-5"),
+			expectError:      true,
+			expectedErrorMsg: "invalid publication date format",
+		},
+		{
+			name:             "異常_年月の月がゼロ埋めされていない",
+			input:            dateStrPtr("2022-1"),
+			expectError:      true,
+			expectedErrorMsg: "invalid publication date format",
+		},
+		{
 			name:             "異常_区切り文字がスラッシュ",
 			input:            dateStrPtr("2022/11/30"),
 			expectError:      true,
