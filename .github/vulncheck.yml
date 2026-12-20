@@ -1,0 +1,32 @@
+name: vulncheck
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '0 10 * * 1'   # 毎週金曜 19:00 JST
+  workflow_dispatch:       # Actions 画面から手動実行
+
+permissions:
+  contents: read
+
+jobs:
+  vulncheck:
+    runs-on: ubuntu-26.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Install govulncheck
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          echo "$(go env GOPATH)/bin" >> $GITHUB_PATH
+
+      - name: Run govulncheck
+        run: govulncheck ./...
