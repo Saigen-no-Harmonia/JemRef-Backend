@@ -89,10 +89,38 @@ func TestUserHandler_RegisterRoutes(t *testing.T) {
 	routes := r.Routes()
 
 	expected := map[string]bool{
-		"DELETE /api/v0/users":         false,
 		"GET /api/v0/users/agreements": false,
 		"PUT /api/v0/users/agreements": false,
 		"PUT /api/v0/users/login":      false,
+	}
+
+	for _, route := range routes {
+		key := route.Method + " " + route.Path
+		if _, ok := expected[key]; ok {
+			expected[key] = true
+		}
+	}
+
+	for key, found := range expected {
+		assert.True(t, found, "%s is not registered", key)
+	}
+}
+
+// TestUserHandler_RegisterRecentAuthRoutes
+//
+// DELETE /users がRegisterRoutes側にも残っていると、newRouterで同じルートの重複登録としてpanicし、
+// TestNewRouter_ルート登録 が失敗するので、ここでは「含まれること」だけを見ればOKとする。
+func TestUserHandler_RegisterRecentAuthRoutes(t *testing.T) {
+	r := gin.New()
+	group := r.Group("/api/v0")
+
+	h := NewUserHandler(nil)
+	h.RegisterRecentAuthRoutes(group)
+
+	routes := r.Routes()
+
+	expected := map[string]bool{
+		"DELETE /api/v0/users": false,
 	}
 
 	for _, route := range routes {

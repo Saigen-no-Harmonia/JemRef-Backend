@@ -18,7 +18,7 @@ docs:
 	cp docs/swagger.json public/docs/api/
 
 run:
-	go run cmd/server
+	go run ./cmd/server
 
 test:
 	go test ./...
