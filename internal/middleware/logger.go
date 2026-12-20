@@ -5,6 +5,7 @@ import (
 	"jemref_go/internal/config"
 	"log/slog"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 
@@ -77,17 +78,36 @@ func newLogger(w io.Writer, env string, logLevel string) *slog.Logger {
 	if env == "local" {
 		return slog.New(
 			tint.NewTextHandler(w, &tint.Options{
-				Level: level,
+				Level:       level,
+				ReplaceAttr: maskEmailAttr,
 			}),
 		)
 	}
 
 	return slog.New(
 		slog.NewJSONHandler(w, &slog.HandlerOptions{
-			Level:     level,
-			AddSource: true,
+			Level:       level,
+			AddSource:   true,
+			ReplaceAttr: maskEmailAttr,
 		}),
 	)
+}
+
+// emailPattern メールアドレス形式 クエリ文字列ではURLエンコードされた@(%40)も対象にする
+var emailPattern = regexp.MustCompile(`[A-Za-z0-9._%+\-]+(?:@|%40)[A-Za-z0-9.\-]+\.[A-Za-z]{2,}`)
+
+// emailMask メールアドレスの置換後の文字列
+const emailMask = "***@***"
+
+// maskEmailAttr 文字列属性に含まれるメールアドレスを伏せる
+//
+// プライバシーポリシー上、ログにメールアドレスを残さない。エラー詳細に含めないことが前提で、
+// これは混入した場合の安全網(errors・pathを含む全ての文字列属性が対象)。
+func maskEmailAttr(_ []string, a slog.Attr) slog.Attr {
+	if a.Value.Kind() == slog.KindString {
+		a.Value = slog.StringValue(emailPattern.ReplaceAllString(a.Value.String(), emailMask))
+	}
+	return a
 }
 
 func parseLogLevel(level string) slog.Level {

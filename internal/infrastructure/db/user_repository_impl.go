@@ -122,7 +122,7 @@ func (r *UserRepositoryImpl) Create(
 		if errors.As(err, &mysqlErr) && mysqlErr.Number == 1062 {
 			return fmt.Errorf("登録ずみユーザです。:%w", repository.ErrDuplicateEntry)
 		}
-		return fmt.Errorf("create user firebase uid=%s, email=%s :%w", user.FirebaseUserId, user.Email, err)
+		return fmt.Errorf("create user firebase uid=%s :%w", user.FirebaseUserId, err)
 	}
 
 	return nil

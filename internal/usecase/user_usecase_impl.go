@@ -14,8 +14,6 @@ import (
 	"jemref_go/internal/usecase/dto"
 	"log"
 	"time"
-
-	"github.com/go-sql-driver/mysql"
 )
 
 type UserUsecaseImpl struct {
@@ -75,21 +73,18 @@ func (uu *UserUsecaseImpl) Create(ctx context.Context, cu dto.CreateUserInput) (
 
 	err = uu.userRepo.Create(ctx, user)
 
-	var mysqlErr *mysql.MySQLError
-	if errors.As(err, &mysqlErr) && mysqlErr.Number == 1062 {
+	if errors.Is(err, repository.ErrDuplicateEntry) {
 		return nil, fmt.Errorf(
-			"すでにユーザが存在します。firebaseuid=%s, email=%s :%w",
+			"すでにユーザが存在します。firebase uid=%s :%w",
 			user.FirebaseUserId,
-			user.Email,
 			ErrUserAlreadyExists,
 		)
 	}
 
 	if err != nil {
 		return nil, fmt.Errorf(
-			"create user by firebaseuid=%s, email=%s :%w",
+			"create user by firebase uid=%s :%w",
 			user.FirebaseUserId,
-			user.Email,
 			err,
 		)
 	}
