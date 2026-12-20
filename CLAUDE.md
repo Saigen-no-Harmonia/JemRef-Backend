@@ -37,6 +37,7 @@ make show-cover          # cover.out をHTMLで表示
 
 - `.github/workflows/test.yml`: push / pull_request で `go test ./...`。**DB統合テストもCIで実行される**ため、CIでだけ落ちる差異(時刻の丸め等)に注意。
 - `.github/workflows/docs.yml`: `main` へのpushで `make swagger` を実行し、Swagger UIをGitHub Pagesへデプロイ。
+- `.github/workflows/vulncheck.yml`: push / pull_request で `govulncheck ./...` を実行。
 
 ## アーキテクチャ
 
@@ -68,13 +69,11 @@ handler (gin) → usecase → repository (interface) → infrastructure/db (実�
 
 ### 書誌の用語(「親」「子」を使わない)
 
-`e_records` は `CONTAINER_ID` で自己参照するため「親子」と呼ぶと、書誌に紐づく別テーブル(貢献/URL/メモ/項目値)の「子」と混同する。次の3語を使い分け、**「親」「子」「parent」「child」はコード・コメント・テスト名のいずれでも使わない**。
+`e_records` は `CONTAINER_ID` で自己参照するため「親子」と呼ぶと、書誌に紐づく別テーブル(貢献/URL/メモ/項目値)などの「子」と混同する。次の3語を使い分け、**「親」「子」「parent」「child」はコード・コメント・テスト名のいずれでも使わない**。
 
 - **コンテナ / 収録物**(`Container`): 他の書誌を収録する側(雑誌・編著書)。`CONTAINER_ID` が指す先。収録物を単体で削除・参照する要求は `CountActiveArticles > 0` で404に寄せる。
-- **書誌**(`Article`): コンテナに収録される側。`RecordType.IsArticle()` が真になるのは雑誌記事・編著書記事だけで単著書は含まないため、**日本語では「記事」と呼ばず「書誌」**(対比が必要な箇所のみ「対象書誌」)とする。
+- **記事**(`Article`): コンテナに収録される側。`RecordType.IsArticle()` が真になるのは雑誌記事・編著書記事だけで単著書は含まないため、**日本語では「書誌」と呼ばず「記事」**(対比が必要な箇所のみ「対象書誌」)とする。
 - **構成要素**(`Components`): 書誌に紐づく別テーブルの行(貢献/URL/メモ/項目値)。`SelectComponents` で一括取得し、同じentryに2回呼ぶと重複する。
-
-「雑誌記事」「編著書記事」は書誌タイプの固有名詞(`m_record_types.DISPLAY_NAME`)なのでそのまま使う。
 
 ### エラーハンドリングの流れ
 
@@ -115,8 +114,7 @@ handler (gin) → usecase → repository (interface) → infrastructure/db (実�
 
 ### 表とサブテスト(handler / usecase / middleware / domain)
 
-- テーブル駆動 + `t.Run`。サブテスト名は日本語で `正常_xxx` / `異常_xxx` だけを使う。
-  - 「準正常」は使わない。エラーを返さないなら `正常_` にし、何が特殊かを名前とコメントに書く(`正常_Firebaseユーザ削除に失敗しても成功を返す`)。
+- テーブル駆動 + `t.Run`。サブテスト名は日本語で、エラーを返さない場合は `正常_xxx` 、返す場合は `異常_xxx` だけを使う。
   - メソッド名は関数名にあるので、サブテスト名に `CreateUser_` のような接頭辞を付けない。
 - テスト関数は観点ごとに分け(`Test<型>_<メソッド>_<観点>`)、表には観点に必要なフィールドだけを置く。
 - `expectError bool` は置かない。異常系かどうかは `expectedErrorBody != nil` で判定する。
@@ -152,7 +150,7 @@ handler (gin) → usecase → repository (interface) → infrastructure/db (実�
 - 起動中のサーバと Auth Emulator に対して API を呼ぶスクリプトを `test/api/<API ID>/` に置く(`setup.py` でデータ作成、`cases.py` で実行、手順とデータは `README.md`)。DBは直接触らず、登録系のAPIでデータを作る。
 
 ## 守ること
-- 実装を進める場合は次のステップで行い、ステップごとに確認を求める。**1. 実装方針と処理ステップの提示** 指示をもとに、既存ドキュメントから実装・修正方針と影響範囲を洗い出した後、推奨度の高い処理ステップ案を提示。**2. テストケースの整理・提示** 修正方針をもとに、handler, usecase, repositoryのユニットテストケースを示す。**3. プログラム実装** 方針に基づきプログラムを実装する。**4.ユニットテスト実装** 先に示したテスト方針に基づき、ユニットテストを実装する。テストはhandler, usecase, repositoryごとに実装し、都度確認を求める。
+- 実装を進める場合は次のステップで行い、ステップごとに確認を求める。**1. 実装方針と処理ステップの提示** 指示をもとに、既存ドキュメントから実装・修正方針と影響範囲を洗い出した後、推奨度の高い処理ステップ案を提示。**2. テストケースの整理・提示** 修正方針をもとに、handler, usecase, repositoryのユニットテストケースを示す。**3. プログラム実装** 方針に基づきプログラムを実装する。**4.ユニットテスト実装** 先に示したテスト方針に基づき、ユニットテストを実装する。テストはhandler, usecase, repositoryごとに実装し、都度確認を求める。実装後、ミューテーションテストを実施すること。
 - **ログ用の詳細(`apperr.Xxx.New(...)` / `fmt.Errorf`)にメールアドレスを含めない**(プライバシーポリシーとの整合)。識別子は firebase uid / internal uid を使う。`middleware/logger.go` の `maskEmailAttr` が文字列属性中のメールアドレス形式を伏せるが、これは混入時の安全網であって前提にしない。
 - エラーの比較は常に `errors.Is` を使う。テストのエラー検証も `assert.ErrorIs(t, actualErr, tt.expectedErrorBody)`。
 - **DB往復した `time.Time` の比較は `assert.WithinDuration(t, expected, actual, time.Microsecond)` を使う**(`assert.True(t, a.Equal(b))` は不可)。MySQLのカラム精度による丸めで、ローカルでは通ってもCI環境でだけ失敗することがある(実績: コミット `6c571e6`)。DBが生成する `INS_DT`/`UPD_DT` は実行時刻との比較になるため `3*time.Second` を許容する。
