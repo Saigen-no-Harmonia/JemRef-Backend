@@ -20,6 +20,7 @@ var (
 	ErrRequireEmail         = apperr.Unauthorized.New("Firebaseからのメールアドレス取得に失敗しました。")
 	ErrRequireApiKey        = apperr.Unauthorized.New("X-API-Keyヘッダがありません。")
 	ErrInvalidApiKey        = apperr.Unauthorized.New("APIキーが不正です。")
+	ErrRequireAuthTime      = apperr.Unauthorized.New("auth_timeがありません。")
 )
 
 // ボディの上限超過。Content-Lengthで判定できない場合(chunked等)は、
@@ -30,3 +31,6 @@ var (
 	ErrUserAlreadyExists = apperr.UserAlreadyExists.New("会員登録済みのユーザです。")
 	ErrUserDeleted       = apperr.UserDeleted.New("削除済みのユーザです。")
 )
+
+// ErrRecentAuthRequired 最終認証から許容時間を超えている(フロントは再認証してから再送する)
+var ErrRecentAuthRequired = apperr.RecentAuthRequired.New("最終認証から許容時間を超えています。")

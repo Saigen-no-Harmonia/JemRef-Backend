@@ -58,7 +58,7 @@ handler (gin) → usecase → repository (interface) → infrastructure/db (実�
 - **internal/usecase**: ビジネスロジック。インターフェースは `interface.go`、実装は `*_impl.go`、入出力DTOは `usecase/dto`、独自の sentinel error は `usecase/errors.go`。
 - **internal/handler**: ginハンドラ。リクエスト/レスポンスDTOは `handler/dto`、独自の sentinel error は `handler/error.go`、ルートパラメータ名は `handler/params.go`、bindエラーの変換は `handler/binding.go`。
 - **internal/middleware**: 各ミドルウェア固有の sentinel error は同ディレクトリの `error.go`。
-  - `auth.go`: `FirebaseAuth`(IDトークン検証 → email/firebaseUid をcontextへ)、`ChkUnregistered`(会員登録APIで「未登録であること」を検証)、`FindCurrentUser`(DBからユーザを引いて internal uid / public uid をcontextへ。退会済みならFirebaseユーザを削除して中断)。
+  - `auth.go`: `FirebaseAuth`(IDトークン検証 → email/firebaseUid をcontextへ)、`ChkUnregistered`(会員登録APIで「未登録であること」を検証)、`FindCurrentUser`(DBからユーザを引いて internal uid / public uid をcontextへ。退会済みならFirebaseユーザを削除して中断)、`RequireRecentAuth`(最終サインインが `recentAuthMaxAge` 以内であることを検証。現在は `DELETE /users` 専用で、`router.go` の `recentAuth` グループ経由で適用)。見るのは `iat` ではなく `auth_time`(`iat` はSDKのトークン更新で本人操作なしに新しくなるため)。超過時にはフロントが再認証して再送する。
   - `api_key.go`: `ApiKeyAuth`(`X-API-Key` ヘッダが `API_KEYS` のいずれかと一致することを検証。呼び出し元がVercelサーバであることの確認で、ユーザ認証とは別)。`/api/v0/health` と `/swagger` 以外の全ルートに、`router.go` の `api` グループ経由で適用する。新しいルートグループは `api` から派生させること。
   - `body_limit.go`: `BodyLimit`(ボディ上限。`router.go` の `maxRequestBodyBytes`=1MiB を `api` グループに `ApiKeyAuth` の後で適用)。Content-Length超過はボディを読まずに `E0027`(413)。Content-Length不明時は `http.MaxBytesReader` で読み込みを打ち切り、ハンドラの `toBindingError` が `*http.MaxBytesError` を同じ `E0027` に変換する。
   - `logger.go`: リクエストログ。`/api/v0/health` はログ対象外。テストからログ出力先を差し替えられるよう `CommonLoggerWithWriter(cfg, io.Writer)` を用意し、`CommonLogger(cfg)` はその `os.Stdout` 版。

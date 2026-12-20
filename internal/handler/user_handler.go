@@ -26,10 +26,16 @@ func NewUserHandler(uc usecase.UserUsecase) *UserHandler {
 func (h *UserHandler) RegisterRoutes(r *gin.RouterGroup) {
 	// r.GET("/users/:id", h.GetUser)
 	// r.PUT("/users/:id", h.UpdateUser)
-	r.DELETE("/users", h.DeleteUser)
 	r.GET("/users/agreements", h.GetUserAgreements)
 	r.PUT("/users/agreements", h.UpdateUserAgreements)
 	r.PUT("/users/login", h.Login)
+}
+
+// 直近の再認証を要するルート(退会などの重要操作)
+//
+// 再認証の検証ミドルウェアは呼び出し側(router)がグループに付ける。
+func (h *UserHandler) RegisterRecentAuthRoutes(r *gin.RouterGroup) {
+	r.DELETE("/users", h.DeleteUser)
 }
 
 // createUserRequiredErrors CreateUserRequestのbinding:"required"違反に対応するエラー
@@ -100,7 +106,7 @@ func (h *UserHandler) CreateUser(c *gin.Context) {
 }
 
 // @Summary [MEM-API-004] ユーザ退会
-// @Description ユーザ情報を論理削除する。
+// @Description ユーザ情報を論理削除する。最終サインインから5分以内のIDトークンが必要(超過時は401・E0028)。
 // @Tags users
 // @Accept json
 // @Produce json
@@ -108,6 +114,7 @@ func (h *UserHandler) CreateUser(c *gin.Context) {
 // @Param id path string true "(公開用)ユーザID"
 // @Success 200
 // @Failure 400 {object} dto.ErrorResponse
+// @Failure 401 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
 // @Security ApiKeyAuth
 // @Router /users [delete]

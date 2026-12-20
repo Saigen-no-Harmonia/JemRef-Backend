@@ -1,6 +1,8 @@
 package context
 
 import (
+	"time"
+
 	"github.com/gin-gonic/gin"
 )
 
@@ -62,4 +64,20 @@ func GetEmail(c *gin.Context) (string, bool) {
 		return "", false
 	}
 	return email, true
+}
+
+// GetAuthTime ユーザが最後にサインイン(再認証)した時刻を返す
+func GetAuthTime(c *gin.Context) (time.Time, bool) {
+	// 存在チェック
+	val, exists := c.Get(CtxKeyAuthTime)
+	if !exists {
+		return time.Time{}, false
+	}
+
+	// 型チェック
+	authTime, ok := val.(time.Time)
+	if !ok || authTime.IsZero() {
+		return time.Time{}, false
+	}
+	return authTime, true
 }

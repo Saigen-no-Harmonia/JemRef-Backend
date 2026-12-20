@@ -45,6 +45,10 @@ var (
 	UserDeleted       = def(KindUnauthorized, "E0007", "退会済みのユーザです。")
 	UserNotFound      = def(KindUnauthorized, "E0008", "未登録ユーザです。")
 
+	// RecentAuthRequired 重要操作で直近の再認証を求める
+	// フロントがログアウトではなく再認証を促せるよう、E0001とは別のコードにする
+	RecentAuthRequired = def(KindUnauthorized, "E0028", "再認証が必要です。")
+
 	// リクエスト全般
 	BadRequest      = def(KindBadRequest, "E0002", "リクエストが不正です。")
 	PayloadTooLarge = def(KindPayloadTooLarge, "E0027", "リクエストサイズが上限を超えています。")

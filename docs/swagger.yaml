@@ -909,7 +909,7 @@ paths:
     delete:
       consumes:
       - application/json
-      description: ユーザ情報を論理削除する。
+      description: ユーザ情報を論理削除する。最終サインインから5分以内のIDトークンが必要(超過時は401・E0028)。
       parameters:
       - description: Bearer <firebase_id_token>
         in: header
@@ -928,6 +928,10 @@ paths:
           description: OK
         "400":
           description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
         "500":

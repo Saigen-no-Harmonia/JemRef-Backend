@@ -7,6 +7,7 @@ import (
 	ctxutil "jemref_go/internal/context"
 	"jemref_go/internal/usecase"
 	"strings"
+	"time"
 
 	"firebase.google.com/go/v4/auth"
 	"github.com/gin-gonic/gin"
@@ -54,6 +55,33 @@ func FirebaseAuth(client FirebaseAuthClient) gin.HandlerFunc {
 
 		c.Set(ctxutil.CtxKeyEmail, email)
 		c.Set(ctxutil.CtxKeyFirebaseUid, token.UID)
+
+		// 最終サインイン時刻。重要操作の RequireRecentAuth が使う。
+		// クレームがない場合もここでは失敗させず、RequireRecentAuth 側で拒否する
+		if token.AuthTime != 0 {
+			c.Set(ctxutil.CtxKeyAuthTime, time.Unix(token.AuthTime, 0).UTC())
+		}
+	}
+}
+
+// RequireRecentAuth 最終サインインから maxAge 以内であることを検証する(退会などの重要操作用)
+//
+// iat(トークン発行時刻)はSDKのトークン更新で本人の操作なしに新しくなるため、
+// 再認証でだけ更新される auth_time を見る。now はテストで時刻を固定するために外から渡す。
+func RequireRecentAuth(maxAge time.Duration, now func() time.Time) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		authTime, ok := ctxutil.GetAuthTime(c)
+		if !ok {
+			c.Error(ErrRequireAuthTime)
+			c.Abort()
+			return
+		}
+
+		if elapsed := now().Sub(authTime); elapsed > maxAge {
+			c.Error(fmt.Errorf("auth_time=%s elapsed=%s: %w", authTime.Format(time.RFC3339), elapsed, ErrRecentAuthRequired))
+			c.Abort()
+			return
+		}
 	}
 }
 

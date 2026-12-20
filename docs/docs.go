@@ -548,7 +548,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "ユーザ情報を論理削除する。",
+                "description": "ユーザ情報を論理削除する。最終サインインから5分以内のIDトークンが必要(超過時は401・E0028)。",
                 "consumes": [
                     "application/json"
                 ],
@@ -581,6 +581,12 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }

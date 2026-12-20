@@ -11,6 +11,7 @@ import (
 	"jemref_go/internal/middleware"
 	"jemref_go/internal/usecase"
 	"log"
+	"time"
 
 	_ "jemref_go/docs"
 
@@ -22,6 +23,9 @@ import (
 
 // maxRequestBodyBytes リクエストボディの上限(Apacheの LimitRequestBody と揃える)
 const maxRequestBodyBytes = 1 << 20 // 1MiB
+
+// recentAuthMaxAge 重要操作(退会)で許容する最終サインインからの経過時間
+const recentAuthMaxAge = 5 * time.Minute
 
 // newRouter ミドルウェア・ルーティングを組み立てる
 //
@@ -81,9 +85,14 @@ func newRouter(cfg config.Config, db *sql.DB, client *auth.Client) (*gin.Engine,
 		middleware.FindCurrentUser(authUC),
 	)
 
+	// 直近の再認証を要する重要操作(共通認証から派生させる)
+	recentAuth := auth.Group("")
+	recentAuth.Use(middleware.RequireRecentAuth(recentAuthMaxAge, time.Now))
+
 	// ルーティング登録
 	recordHandler.RegisterRoutes(auth)
 	userHandler.RegisterRoutes(auth)
+	userHandler.RegisterRecentAuthRoutes(recentAuth)
 	log.Print("finish routing")
 
 	return r, nil
