@@ -3,6 +3,7 @@ package middleware
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"jemref_go/internal/config"
 	"log/slog"
 	"net/http"
@@ -151,4 +152,154 @@ func TestMiddleware_CommonLogger_LocalEnvUsesTintHandler(t *testing.T) {
 	})
 
 	assert.NotEmpty(t, buf.String())
+}
+
+// maskEmailAttrの置換対象を固定する
+// 日本語ドメインなど一般的でない形式は伏せられないが、エラー詳細にメールアドレスを含めないことが前提のため許容する
+func TestMaskEmailAttr(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    slog.Attr
+		expected slog.Attr
+	}{
+		{
+			name:     "正常_メールアドレスを伏せる",
+			input:    slog.String("errors", "email=foo@example.com"),
+			expected: slog.String("errors", "email=***@***"),
+		},
+		{
+			name:     "正常_複数のメールアドレスをすべて伏せる",
+			input:    slog.String("errors", "a@example.com, b.c+d@sub.example.co.jp"),
+			expected: slog.String("errors", "***@***, ***@***"),
+		},
+		{
+			name:     "正常_URLエンコードされた@も伏せる",
+			input:    slog.String("path", "/api/v0/records?q=foo%40example.com&title=a"),
+			expected: slog.String("path", "/api/v0/records?q=***@***&title=a"),
+		},
+		{
+			name:     "正常_TLDのない値は伏せない",
+			input:    slog.String("errors", "a@b foo@localhost"),
+			expected: slog.String("errors", "a@b foo@localhost"),
+		},
+		{
+			// DSN形式のエラー文を壊さない
+			name:     "正常_@の後にドメインが続かない値は伏せない",
+			input:    slog.String("errors", "user@tcp(127.0.0.1:3306)"),
+			expected: slog.String("errors", "user@tcp(127.0.0.1:3306)"),
+		},
+		{
+			name:     "正常_メールアドレスを含まない値は変更しない",
+			input:    slog.String("path", "/api/v0/records?title=%E9%9F%B3%E6%A5%BD"),
+			expected: slog.String("path", "/api/v0/records?title=%E9%9F%B3%E6%A5%BD"),
+		},
+		{
+			name:     "正常_文字列以外の属性は変更しない",
+			input:    slog.Int("status", 500),
+			expected: slog.Int("status", 500),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			actual := maskEmailAttr(nil, tt.input)
+
+			// slog.Valueは内部にポインタを持つためassert.Equalで直接比較せず、要素ごとに比較する
+			assert.Equal(t, tt.expected.Key, actual.Key)
+			assert.Equal(t, tt.expected.Value.Kind(), actual.Value.Kind())
+			assert.Equal(t, tt.expected.Value.String(), actual.Value.String())
+		})
+	}
+}
+
+func TestMiddleware_CommonLogger_メールアドレスのマスク(t *testing.T) {
+	path := "/api/v0/test"
+
+	tests := []struct {
+		name     string
+		rawQuery string
+		// handlerErr ハンドラがc.Errorに積むエラー(nilなら積まない)
+		handlerErr             error
+		expectedPath           string
+		expectedErrorsContains string
+		// unexpected ログ出力に含まれてはならない文字列
+		unexpected string
+	}{
+		{
+			name:                   "正常_errorsのメールアドレスが伏せられる",
+			handlerErr:             errors.New("create user email=foo@example.com"),
+			expectedPath:           path,
+			expectedErrorsContains: "create user email=***@***",
+			unexpected:             "foo@example.com",
+		},
+		{
+			// クエリ全体を残す方針のため、メールアドレス以外のクエリはそのまま出力される
+			name:         "正常_pathのクエリ内のメールアドレスが伏せられる",
+			rawQuery:     "title=a&q=foo@example.com",
+			expectedPath: path + "?title=a&q=***@***",
+			unexpected:   "foo@example.com",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			gin.SetMode(gin.TestMode)
+			router := gin.New()
+
+			cfg := config.Config{Env: "test", LogLevel: "DEBUG"}
+			var buf bytes.Buffer
+			router.Use(CommonLoggerWithWriter(cfg, &buf))
+
+			router.GET(path, func(c *gin.Context) {
+				if tt.handlerErr != nil {
+					_ = c.Error(tt.handlerErr)
+					c.Status(http.StatusInternalServerError)
+					return
+				}
+				c.Status(http.StatusOK)
+			})
+
+			req := httptest.NewRequest(http.MethodGet, path, nil)
+			req.URL.RawQuery = tt.rawQuery
+			rec := httptest.NewRecorder()
+
+			router.ServeHTTP(rec, req)
+
+			assert.NotContains(t, buf.String(), tt.unexpected)
+
+			var logLine map[string]any
+			require.NoError(t, json.Unmarshal(bytes.TrimSpace(buf.Bytes()), &logLine))
+
+			assert.Equal(t, tt.expectedPath, logLine["path"])
+			// errorsはginの整形(Error #01: ...)に依存しないよう部分一致で検証する
+			assert.Contains(t, logLine["errors"], tt.expectedErrorsContains)
+		})
+	}
+}
+
+// tintの出力は人間可読テキスト形式でパース困難なため、文字列の包含のみで確認する
+func TestMiddleware_CommonLogger_LocalEnvメールアドレスのマスク(t *testing.T) {
+	t.Run("正常_localでもメールアドレスが伏せられる", func(t *testing.T) {
+		gin.SetMode(gin.TestMode)
+		router := gin.New()
+
+		cfg := config.Config{Env: "local", LogLevel: "DEBUG"}
+		var buf bytes.Buffer
+		router.Use(CommonLoggerWithWriter(cfg, &buf))
+
+		router.GET("/api/v0/test", func(c *gin.Context) {
+			_ = c.Error(errors.New("create user email=foo@example.com"))
+			c.Status(http.StatusInternalServerError)
+		})
+
+		req := httptest.NewRequest(http.MethodGet, "/api/v0/test", nil)
+		req.URL.RawQuery = "q=bar@example.com"
+		rec := httptest.NewRecorder()
+
+		router.ServeHTTP(rec, req)
+
+		assert.Contains(t, buf.String(), "***@***")
+		assert.NotContains(t, buf.String(), "foo@example.com")
+		assert.NotContains(t, buf.String(), "bar@example.com")
+	})
 }

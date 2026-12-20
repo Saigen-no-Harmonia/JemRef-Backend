@@ -6,6 +6,7 @@ import (
 	"jemref_go/internal/domain/user"
 	"jemref_go/internal/repository"
 	"jemref_go/internal/testutil"
+	"strings"
 	"testing"
 	"time"
 
@@ -148,6 +149,50 @@ func TestUserRepository_Create_異常_APIIDが未設定(t *testing.T) {
 	assert.Equal(t, 0, testutil.CountUsers(t, testDb))
 }
 
+// 一意制約違反(1062)のMySQLエラー文には重複した値(メールアドレス)が入るため、
+// repositoryはそれを連鎖に含めずに ErrDuplicateEntry を返すこと(ログに残さないため)
+func TestUserRepository_Create_異常_FirebaseUID重複(t *testing.T) {
+	repo := testUsersSetup(t, "testdata/users_select_001.sql")
+	// firebase uidのみ既存ユーザ(1001)と重複させる
+	u := newUserCreateTestUser("_firebase_uid001_", "new@example.com")
+
+	beforeCnt := testutil.CountUsers(t, testDb)
+	err := repo.Create(newUserTestCtx(ctxutil.MEM_API_002), u)
+
+	assert.ErrorIs(t, err, repository.ErrDuplicateEntry)
+	assert.NotContains(t, err.Error(), "new@example.com")
+	assert.Equal(t, beforeCnt, testutil.CountUsers(t, testDb))
+}
+
+func TestUserRepository_Create_異常_メールアドレス重複(t *testing.T) {
+	repo := testUsersSetup(t, "testdata/users_select_001.sql")
+	// メールアドレスのみ既存ユーザ(1001)と重複させる
+	// MySQLのエラー文は Duplicate entry 'sample001@example.com' for key 'm_users.uk_email' になる
+	u := newUserCreateTestUser("_firebase_uid_new_", "sample001@example.com")
+
+	beforeCnt := testutil.CountUsers(t, testDb)
+	err := repo.Create(newUserTestCtx(ctxutil.MEM_API_002), u)
+
+	assert.ErrorIs(t, err, repository.ErrDuplicateEntry)
+	assert.NotContains(t, err.Error(), "sample001@example.com")
+	assert.Equal(t, beforeCnt, testutil.CountUsers(t, testDb))
+}
+
+func TestUserRepository_Create_異常_重複以外のDBエラー(t *testing.T) {
+	repo := testUsersSetup(t, "testdata/users_select_001.sql")
+	// TERMS_VERSION(VARCHAR(20))を超える値で 1406 Data too long を起こす(厳格モードが前提)
+	u := newUserCreateTestUser("_firebase_uid_new_", "new@example.com")
+	u.TermsVersion = strings.Repeat("9", 21)
+
+	beforeCnt := testutil.CountUsers(t, testDb)
+	err := repo.Create(newUserTestCtx(ctxutil.MEM_API_002), u)
+
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, repository.ErrDuplicateEntry)
+	assert.NotContains(t, err.Error(), "new@example.com")
+	assert.Equal(t, beforeCnt, testutil.CountUsers(t, testDb))
+}
+
 // -------------Delete(context.Context, int64)のテスト-------------
 func TestUserRepository_Delete_正常(t *testing.T) {
 	repo := testUsersSetup(t, "testdata/users_delete_001.sql")
@@ -260,6 +305,20 @@ func TestUserRepository_UpdateUserAgreement_対象ユーザなし(t *testing.T) 
 // 本番では*gin.Context経由で渡るが、Value()の挙動は同じため簡略なヘルパとして実装。
 func newUserTestCtx(apiId string) context.Context {
 	return context.WithValue(context.Background(), ctxutil.CtxKeyApiId, apiId)
+}
+
+// newUserCreateTestUser Createの異常系に渡すユーザ 指定した値以外は既存フィクスチャと重複しない
+func newUserCreateTestUser(firebaseUid, email string) *user.User {
+	agreedDt := time.Now().UTC()
+	return &user.User{
+		FirebaseUserId:        firebaseUid,
+		PublicUserId:          "_public_uid_",
+		Email:                 email,
+		TermsAgreedDt:         &agreedDt,
+		TermsVersion:          "_terms_ver_",
+		PrivacyPolicyAgreedDt: &agreedDt,
+		PrivacyPolicyVersion:  "_prpl_ver_",
+	}
 }
 
 // testUsersSetup DBクリーンアップ＋テスト用Fixture投入を済ませたuserRepoを返却する

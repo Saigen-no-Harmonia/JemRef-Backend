@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -11,7 +12,6 @@ import (
 	"jemref_go/internal/testutil/mock"
 	"jemref_go/internal/usecase/dto"
 
-	"github.com/go-sql-driver/mysql"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -130,9 +130,9 @@ func TestUserUsecaseImpl_CreateUser_異常(t *testing.T) {
 			expectedErrorBody:        ErrPolicyNotFound,
 		},
 		{
-			// 一意制約違反(1062)は既存ユーザのエラーに変換される
+			// repositoryが一意制約違反(1062)を変換したエラーは、既存ユーザのエラーに変換される
 			name:                     "異常_ユーザ重複エラー",
-			createErr:                &mysql.MySQLError{Number: 1062},
+			createErr:                fmt.Errorf("登録ずみユーザです。:%w", repository.ErrDuplicateEntry),
 			expectedGeneralRepoCalls: 2,
 			expectedUserRepoCalls:    1,
 			expectedErrorBody:        ErrUserAlreadyExists,
@@ -154,6 +154,8 @@ func TestUserUsecaseImpl_CreateUser_異常(t *testing.T) {
 
 			require.Error(t, err)
 			assert.ErrorIs(t, err, tt.expectedErrorBody)
+			// エラー詳細はログに残るため、メールアドレスを含めない
+			assert.NotContains(t, err.Error(), userCreateInput.Email)
 			assert.Nil(t, output)
 		})
 	}
